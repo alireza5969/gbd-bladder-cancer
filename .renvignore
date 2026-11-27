@@ -1,0 +1,6 @@
+output/
+data/
+*.svg
+*.gif
+*.png
+*.pdf
