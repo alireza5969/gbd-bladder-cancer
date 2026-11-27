@@ -88,6 +88,16 @@ quarto render index.qmd --to docx   # or --to html
 - At render time the manuscript reads the current `git` commit and prints it in the text. If you render outside a git checkout, a placeholder is printed instead.
 - Percent changes and male:female ratios use approximate UIs computed from published bounds on the log scale, assuming independence and log-symmetry (see the manuscript's Methods). Posterior draws are not used.
 
+## Regenerating Table 1 and Table 2
+
+From the repository root (uses the RDS files in `data/`):
+
+```bash
+quarto render index.qmd --to docx
+```
+
+Stand-alone Word versions are saved to `output/tables/table1.docx` and `table2.docx`. Existing figures are not rebuilt (delete a file in `output/figures/` to rebuild it). The `rsvg` R package is needed for the journal-ready figure copies in `output/figures/journal/`.
+
 ## Supporting info
 
 Supporting files cited in the manuscript are in this repository:

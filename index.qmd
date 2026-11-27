@@ -35,6 +35,7 @@ author:
     affiliations:
       - ref: shiraz
   - name: Mohammadreza Soltani
+    # orcid: not available (this author has no ORCID iD)
     corresponding: false
     email: soltani732003@yahoo.com
     degrees: MD
@@ -798,13 +799,32 @@ if (has_counts) {
   counts_sentence <- "Absolute case and death counts were not part of the extracted dataset; we therefore cannot report changes in the number of cases."
 }
 
+# --- Illustration: expected direction of absolute counts (no counts were extracted) ---------
+# If age-specific rates in adults >=65 moved in proportion to the ASR, the number of cases in that
+# age group would be unchanged only if the ASR fell by 1 - 1/(1 + g), where g is the growth of the
+# population aged >=65 (38.6% in 2010-2020, U.S. Census Bureau). Illustrative only.
+pop65_growth <- 38.6
+breakeven_pct <- (1 / (1 + pop65_growth / 100) - 1) * 100
+us10 <- function(measure) pick(chg10, location_id == us_id, measure_name == measure, sex_id == 3)
+count_implication <- function(r, what) {
+  if (r$pct > breakeven_pct) {
+    paste0("an expected increase in the number of ", what, " among adults aged 65 years and older")
+  } else {
+    paste0("an expected decrease in the number of ", what, " among adults aged 65 years and older")
+  }
+}
+inc10_pt <- us10("Incidence"); mor10_pt <- us10("Deaths")
+counts_illustration <- glue(
+  "As an illustration, if age-specific rates in adults aged 65 years and older changed in proportion to the ASR, the number of cases in this age group would remain unchanged only if the ASR fell by about {fmt_num(abs(breakeven_pct))}% over a period in which that population grew by {fmt_num(pop65_growth)}% (the 2010–2020 growth reported by the U.S. Census Bureau [@census2023dhc]). The point estimates of the U.S. ASR changed by {fmt_signed(inc10_pt$pct)}% (incidence) and {fmt_signed(mor10_pt$pct)}% (mortality) between 2010 and 2021; relative to the break-even change this implies {count_implication(inc10_pt, 'incident cases')} and {count_implication(mor10_pt, 'deaths')}."
+)
+
 # --- Abbreviation strings for figure notes -----------------------------------------
 state_abbs <- 
   states %>%
   arrange(location_name) %>% 
   glue_data("{location_name}: {stateabb}") %>% 
   paste0(collapse = "; ")
-country_abbs <- "EU: European Union; SDI: Socio-Demographic Index"
+country_abbs <- "EU: European Union; SDI: Socio-Demographic Index; †: aggregate that includes the U.S."
 measure_abbs <- "DALYs: disability-adjusted life years; YLDs: years lived with disability; YLLs: years of life lost"
 
 # --- Reproducibility metadata ------------------------------------------------------
@@ -837,6 +857,21 @@ bind_rows(chg90, chg10, chg80) %>%
   ) %>% 
   mutate(across(where(is.numeric), \(x) round(x, 3))) %>% 
   write_csv("output/tables/percent_change_all_locations.csv")
+
+# Supporting Info 11: number of years in which the U.S. point estimate exceeded each comparator
+years_above_tbl <- 
+  map_dfr(names(measure_label), \(m) {
+    map_dfr(comp_ids[-1], \(i) {
+      x <- n_years_above(m, i)
+      tibble(
+        Measure = unname(c(Incidence = "Incidence", Prevalence = "Prevalence", Deaths = "Mortality", YLDs = "YLDs", YLLs = "YLLs", DALYs = "DALYs")[m]),
+        Comparator = unname(region_labels[as.character(i)]),
+        `Years U.S. higher` = x[["above"]],
+        `Years compared` = x[["n"]]
+      )
+    })
+  })
+write_csv(years_above_tbl, "output/tables/us_vs_comparators_years_above.csv")
 
 # Supporting Info 2: male:female rate ratios in 2021
 discrep_data %>% 
@@ -947,12 +982,18 @@ author_data <-
 
 contacts_data <- 
   author_data %>% 
-  distinct(name, email, orcid)
+  distinct(name, email, orcid) %>% 
+  mutate(
+    orcid_line = if_else(
+      is.na(orcid), "", 
+      paste0("  +  ORCID [", orcid, "](https://orcid.org/", orcid, ")\n\n")
+    )
+  )
 
 cat(
   glue_data(
     contacts_data, 
-    "{name}\n\n   + Email <{email}>\n\n  +  ORCID [{orcid}](https://orcid.org/{orcid})\n\n\n", 
+    "{name}\n\n   + Email <{email}>\n\n{orcid_line}\n\n", 
     .na = ""
   )
 )
@@ -975,17 +1016,17 @@ This is a descriptive analysis of modelled estimates; it does not test causes or
 (UIs) from GBD 2021 for the U.S., the 50 states and the District of Columbia, and for the European
 Union, high-income and high-SDI aggregates (which include the U.S.). Series cover 1990–2021 (deaths
 and YLLs also 1980–2021). Percent changes (1990–2021) and male:female rate ratios (2021) were
-derived from published point estimates and UIs under approximating assumptions. The final version and
+derived from published point estimates and UIs under approximating assumptions; these derived intervals are order-of-magnitude indicators only. The final version and
 code of this study are also available from [bladder-cancer.ir](https://bladder-cancer.ir/).\
 **Results:** In 2021, the U.S. ASR of BC incidence was `r inc_b` per 100,000 (men `r inc_m`; women
 `r inc_f`) and the ASR of mortality was `r mor_b` per 100,000 (men `r mor_m`; women `r mor_f`);
-DALYs were `r daly_b` per 100,000. Compared with 1990, the 2021 ASR changed by `r chg_inc_us90` for
-incidence, `r chg_mor_us90` for mortality and `r chg_daly_us90` for DALYs (percent change
-\[approximate 95% UI\]). State-level male:female incidence rate ratios in 2021 ranged from
-`r fmt_num(rr_inc$lo$ratio)` to `r fmt_num(rr_inc$hi$ratio)` (point estimates); the approximate UIs
-of the lowest and highest jurisdictions `r overlap_phrase(rr_inc)`, and the published UIs of the
-2021 incidence ASR overlapped for `r ov_inc` of all pairs of jurisdictions, so rankings should be
-interpreted cautiously.\
+DALYs were `r daly_b` per 100,000 (published 95% UIs). Compared with 1990, the 2021 ASR changed by
+`r chg_inc_us90` for incidence, `r chg_mor_us90` for mortality and `r chg_daly_us90` for DALYs
+(percent change \[approximate 95% UI derived from the published bounds\]). State-level male:female
+incidence rate ratios in 2021 ranged from `r fmt_num(rr_inc$lo$ratio)` to
+`r fmt_num(rr_inc$hi$ratio)` (point estimates; the approximate UIs of the lowest and highest
+jurisdictions `r overlap_phrase(rr_inc)`). The published UIs of the 2021 incidence ASR overlapped for
+`r ov_inc` of all pairs of jurisdictions, so rankings of states should be interpreted cautiously.\
 **Conclusion:** GBD 2021 estimates show a male excess in BC burden and variation across U.S. states
 and over time. Because these are modelled, descriptive estimates, they do not identify the causes of
 the differences; hypotheses about exposures, health-care access and policy require study designs
@@ -1054,7 +1095,7 @@ YLLs are available for 1980–2021, whereas the non-fatal measures (incidence, p
 therefore DALYs start in 1990. All quantified changes use 1990–2021 (the first year for which all
 six measures exist and the conventional GBD baseline) as the primary contrast, and 2010–2021 as a
 secondary contrast; the 1980–2021 change for deaths and YLLs is provided in [Supporting Info
-1](#sup-percentchange). Figures show all available years.
+1](#sup-percentchange). Figures show all available years. Absolute case and death counts (the “Number” metric) were not extracted: the study is deliberately restricted to age-standardized and age-specific rates, and the implications for interpreting absolute burden are discussed in @sec-strengths-limits.
 
 GBD 2021 was used because the analysis pipeline and all state-level extracts were built on this
 release. GBD 2023 results, including cancer estimates, have since been published [@gbd2023cancer];
@@ -1134,6 +1175,13 @@ specification [@naghavi2024]. They are not frequentist confidence intervals. We 
 the word “significant”, and describe whether an approximate UI includes zero only as a description
 of that interval.
 
+Throughout, we distinguish two kinds of interval. *Published UIs* are the GBD intervals for the
+original rates (computed by IHME from posterior draws); they accompany every rate in the tables and
+figures and are the only intervals used in the pairwise-overlap calculation. *Derived (approximate)
+UIs* are the intervals we constructed for percent changes and male:female ratios (@sec-app-uncert);
+they are order-of-magnitude indicators of uncertainty only, and are not used for tests, rankings or
+to claim a difference between years, sexes or jurisdictions.
+
 ### Approximate uncertainty intervals for derived quantities {#sec-app-uncert}
 
 Percent changes and rate ratios are derived quantities for which the public GBD download does not
@@ -1200,15 +1248,13 @@ the U.S., compared with `r mor_comp[["European Union"]]` in the European Union,
 high-SDI aggregate (all per 100,000).
 
 The U.S. ASR of incidence (both sexes) peaked in `r peak_inc$year` (`r peak_inc$ui` per 100,000) and
-the ASR of prevalence in `r peak_prev$year` (`r peak_prev$ui`). The U.S. point estimate of the
-incidence ASR exceeded that of each comparator in the following numbers of years:
-`r above_txt("Incidence")`. For mortality, the U.S. point estimate exceeded that of each comparator
-in: `r above_txt("Deaths")`. @fig-performance shows the series; @tbl-comparison gives, for each
+the ASR of prevalence in `r peak_prev$year` (`r peak_prev$ui`). The numbers of years in which the U.S. point estimate of incidence or mortality exceeded that of each
+comparator are given in [Supporting Info 11](#sup-years). @fig-performance shows the series; @tbl-comparison gives, for each
 region and measure, the 1990 and 2021 rates and the percent changes, and is the source for the
 figures quoted below.
 
 ![Age-standardized bladder cancer burden rates (per 100,000; both sexes) in the U.S. compared with
-the high-income and high-SDI aggregates (which include the U.S.) and the European Union. Incidence,
+the high-income and high-SDI aggregates and the European Union. Only the European Union is independent of the U.S.: the high-income and high-SDI aggregates (†) include the U.S., so their contrast with the U.S. is attenuated by construction and is not an independent comparison. Incidence,
 prevalence, YLDs and DALYs are available from 1990, deaths and YLLs from
 1980.](output/figures/US%20performance%20plot/fig_B_Bladder%20cancer_Rate.svg){#fig-performance}
 
@@ -1216,7 +1262,7 @@ prevalence, YLDs and DALYs are available from 1990, deaths and YLLs from
 
 ```{r}
 #| label: tbl-comparison
-#| tbl-cap: "Age-standardized rates (per 100,000; both sexes) and percent change, U.S. and comparator regions. Values are point estimate [95% UI]. Percent-change UIs are approximate (see Methods, @sec-app-uncert); the U.S. is part of the high-income and high-SDI aggregates. Changes with both UIs on positive or negative are colored in red and green, respectively."
+#| tbl-cap: "Age-standardized rates (per 100,000; both sexes) and percent change, U.S. and comparator regions. Rates are shown as point estimate [published 95% UI]; percent-change intervals are derived approximations and are order-of-magnitude indicators only (@sec-app-uncert). Red and green: derived interval entirely above or below zero (descriptive, not a significance test). † Aggregate that includes the U.S.; contrasts with the U.S. are attenuated by construction and are not independent comparisons. The European Union is the only comparator that does not include the U.S."
 
 measure_order <- c("Incidence", "Prevalence", "Deaths", "YLDs", "YLLs", "DALYs")
 measure_disp <- c(Incidence = "Incidence", Prevalence = "Prevalence", Deaths = "Mortality", 
@@ -1240,6 +1286,10 @@ t1 <-
   mutate(
     Measure = factor(unname(measure_disp[measure_name]), levels = unname(measure_disp[measure_order])),
     Region = unname(region_labels[as.character(location_id)]),
+    Region = case_when(
+      location_id %in% c(64, 44635) ~ paste0(Region, "†"),
+      TRUE ~ Region
+    ),
     ord = match(location_id, comp_ids)
   ) %>% 
   arrange(Measure, ord) %>% 
@@ -1266,9 +1316,14 @@ ft <- flextable(
   t1,
   col_keys = c('Measure', 'Region', '1990', '2021', '% change 1990–2021', '% change 2010–2021')
 ) %>% 
-  merge_v(j = "Measure") %>% 
-  valign(j = "Measure", valign = "top") %>% 
-  fontsize(size = 8, part = "all")
+  # Measure label repeated on every row (no vertical merge) so that continuation pages stay labelled
+  hline(i = which(t1$ord == length(comp_ids)), border = officer::fp_border(color = "grey60", width = 0.75)) %>% 
+  fontsize(size = 8, part = "all") %>% 
+  add_footer_lines(c(
+    "Rates: point estimate [published 95% UI] per 100,000. Percent change: derived approximate 95% UI (order-of-magnitude indicator only). Red/green: derived interval entirely above/below zero (descriptive).",
+    "† Aggregate that includes the U.S.; contrasts with the U.S. are attenuated by construction and are not independent comparisons. The European Union is the only comparator that does not include the U.S."
+  )) %>% 
+  fontsize(size = 7, part = "footer")
 
 ft <- ft %>% 
   color(i = which(t1$pos_9021), j = "% change 1990–2021", color = "darkred") %>%
@@ -1353,7 +1408,7 @@ in `r cat_inc[["spans"]]`; for mortality the corresponding numbers were `r cat_m
 
 ```{r}
 #| label: tbl-states
-#| tbl-cap: "Age-standardized incidence and mortality rates (per 100,000; both sexes), 2021, rank among the 50 states and DC by point estimate (1 = highest), and percent change 1990–2021, with 95% UI (percent-change UIs approximate). Changes with both UIs on positive or negative are colored in red and green, respectively."
+#| tbl-cap: "Age-standardized incidence and mortality rates (per 100,000; both sexes), 2021, rank among the 50 states and DC by point estimate (1 = highest), and percent change 1990–2021, Rates are shown with published 95% UIs; percent-change intervals are derived approximations (order-of-magnitude indicators only). Red and green: derived interval entirely above or below zero (descriptive, not a significance test)."
 
 state_chg <- chg90 %>% filter(location_id %in% c(stateids, us_id), sex_id == 3)
 
@@ -1386,11 +1441,11 @@ f2 <-
     state_table, 
     col_keys = c("Jurisdiction", "inc_rate", "inc_rank", "inc_chg", "mor_rate", "mor_rank", "mor_chg")
   ) %>% 
+  # single-row header (no spanning header) so that it repeats completely on every page
   set_header_labels(
-    inc_rate = "2021 rate", inc_rank = "Rank", inc_chg = "% change 1990–2021",
-    mor_rate = "2021 rate", mor_rank = "Rank", mor_chg = "% change 1990–2021"
+    inc_rate = "Incidence: 2021 rate", inc_rank = "Incidence: rank", inc_chg = "Incidence: % change 1990–2021",
+    mor_rate = "Mortality: 2021 rate", mor_rank = "Mortality: rank", mor_chg = "Mortality: % change 1990–2021"
   ) %>% 
-  add_header_row(values = c("", "Incidence", "Mortality"), colwidths = c(1, 3, 3)) %>% 
   fontsize(size = 7, part = "all") %>% 
   color(~ ((sign(pct_lower.x) == sign(pct_upper.x)) & sign(pct_lower.x) > 0), ~ inc_chg, color = "darkred") %>%
   color(~ ((sign(pct_lower.x) == sign(pct_upper.x)) & sign(pct_lower.x) < 0), ~ inc_chg, color = "darkgreen") %>%
@@ -1430,6 +1485,38 @@ Methods).](output/figures/Gender%20Discrepancy/fig_H.svg){#fig-discrep}
 invisible(gender_discrep_plot(discrep_data))
 ```
 
+```{r figure-journal-exports}
+#| output: false
+#| results: false
+
+# Journal-ready copies of the main-text figures: vector PDF and PNG (4,500 px wide), converted from
+# the SVG files. Each conversion is wrapped in tryCatch so that one problematic SVG cannot stop the render.
+
+fig_svgs <- c(
+  fig1 = "output/figures/US performance plot/fig_B_Bladder cancer_Rate.svg",
+  fig2 = "output/figures/US_combined_pyramid.svg",
+  fig3 = "output/figures/US_combined_apc.svg",
+  fig4 = "output/figures/Geofacet plot/fig_A_Incidence_Bladder cancer_Rate.svg",
+  fig5 = "output/figures/Gender Discrepancy/fig_H.svg"
+)
+
+dir.create("output/figures/journal", showWarnings = FALSE, recursive = TRUE)
+
+if (requireNamespace("rsvg", quietly = TRUE)) {
+  iwalk(fig_svgs, \(f, nm) {
+    if (!file.exists(f)) return(invisible(NULL))
+    pdf_out <- file.path("output/figures/journal", paste0(nm, ".pdf"))
+    png_out <- file.path("output/figures/journal", paste0(nm, ".png"))
+    tryCatch({
+      if (!file.exists(pdf_out)) rsvg::rsvg_pdf(f, pdf_out)
+      if (!file.exists(png_out)) rsvg::rsvg_png(f, png_out, width = 4500)
+    }, error = function(e) warning("Could not convert ", f, ": ", conditionMessage(e)))
+  })
+} else {
+  message("Package 'rsvg' is not installed; journal-ready PDF/PNG copies were not created.")
+}
+```
+
 Bump plots comparing the U.S., all jurisdictions and the comparator regions across measures in 1990,
 2000, 2010 and 2021 are in [Supporting Info 8](#sup-bump).
 
@@ -1452,7 +1539,7 @@ offered below are hypotheses drawn from the literature, not findings of this stu
 ## Comparison with other regions
 
 The numbers of years in which the U.S. point estimate of incidence exceeded that of each comparator
-are given in @sec-compare-us. The high-income and high-SDI aggregates contain the U.S., so those
+are given in [Supporting Info 11](#sup-years). The high-income and high-SDI aggregates contain the U.S., so those
 contrasts are attenuated by construction and are not independent country-to-country comparisons; the
 European Union is the only comparator that excludes the U.S. A higher estimated incidence in the
 U.S. may partly reflect more intensive diagnostic activity (cystoscopy, imaging, and evaluation of
@@ -1468,7 +1555,7 @@ population and are modelled.
 Age-standardized and age-specific rates are by design unaffected by population ageing; the rates
 reported here therefore cannot be attributed to population ageing. Ageing influences the number of
 cases: the U.S. population aged 65 years and older increased by 38.6% between 2010 and 2020
-[@census2023dhc]. `r counts_sentence` The age groups with the highest age-specific rates are
+[@census2023dhc]. `r counts_sentence` The consequences for interpreting absolute burden are discussed in @sec-strengths-limits. The age groups with the highest age-specific rates are
 reported in @sec-patterns; a rise in BC burden with age is in line with prior literature [@RN3]. An
 earlier analysis reported that the oldest adults, especially men aged 85 years and older, had not
 shared in the improvements in cancer mortality seen in younger seniors [@RN32]. We did not examine
@@ -1518,12 +1605,16 @@ follows. First, GBD estimates are modelled; for many states the underlying data 
 incidence, prevalence and YLDs depend on mortality-based modelling [@kocarnik2022cancer], so the six
 measures are not independent. Second, derived UIs (percent change and rate ratios) are
 approximations from published bounds that assume independence and log-symmetry, and the direction of
-any resulting bias is unknown (@sec-app-uncert); draw-based UIs would be preferable. Third, the U.S.
+any resulting bias is unknown (@sec-app-uncert); they are order-of-magnitude indicators only, in contrast to the published (draw-based) UIs of the original rates, and draw-based UIs would be preferable. Third, the U.S.
 is part of two of the three comparator aggregates, and we did not include comparators that exclude
 the U.S. (for example, individual peer countries or Western Europe). Fourth, no trend model was
 fitted, and no exposure, insurance, socioeconomic or policy variable was analysed, so the study
-cannot address causes or policy effects. Fifth, the analysis is limited to rates; population ageing
-affects case counts, which are reported only where available. Sixth, estimates are not stratified by
+cannot address causes or policy effects. Fifth, the analysis is limited to rates, and absolute counts were not extracted. Because ASRs are, by
+design, unaffected by population ageing, stable or modestly changing ASRs can coexist with a rising
+absolute burden. `r counts_illustration` This is an illustration, not an estimate: it ignores
+population growth below age 65, the one-year mismatch between 2010–2020 and 2010–2021, and
+heterogeneity across states, and it should not be used to project service demand. ASRs should be read
+as a measure of risk per person, not of the absolute burden on the health system. Sixth, estimates are not stratified by
 race or ethnicity. Seventh, GBD estimates are revised between rounds, and GBD 2023 estimates,
 including for cancer [@gbd2023cancer], are now available; values here may differ from GBD 2023, and
 repeating the scripted pipeline on the newer release is a natural next step. Finally, discrepancies
@@ -1623,6 +1714,16 @@ version: `r zenodo_doi`).
     Completed GATHER checklist with manuscript locations: file `gather_checklist.md`, also available
     from the project’s [GitHub repository](https://github.com/alireza5969/gbd-bladder-cancer).[
     ](){#sup-gather}
+
+11. **U.S. versus comparator regions: number of years in which the U.S. point estimate was higher**\
+    For each measure and comparator, the number of years (out of the years available) in which the U.S. point estimate of the age-standardized rate (both sexes) exceeded that of the comparator. [CSV file](https://github.com/alireza5969/gbd-bladder-cancer/raw/refs/heads/main/output/tables/us_vs_comparators_years_above.csv).[ ](){#sup-years}
+
+    ```{r}
+    #| label: tbl-years-above
+    #| tbl-cap: "Number of years in which the U.S. point estimate of the age-standardized rate (both sexes) exceeded that of each comparator ([Supporting Info 11](#sup-years)). The high-income and high-SDI aggregates include the U.S."
+
+    flextable(years_above_tbl) %>% fontsize(size = 8, part = "all") %>% autofit()
+    ```
 
 # List of abbreviations
 

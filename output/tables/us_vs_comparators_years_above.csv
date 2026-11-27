@@ -1,0 +1,19 @@
+Measure,Comparator,Years U.S. higher,Years compared
+Incidence,European Union,32,32
+Incidence,High-income,32,32
+Incidence,High SDI,32,32
+Prevalence,European Union,32,32
+Prevalence,High-income,32,32
+Prevalence,High SDI,32,32
+Mortality,European Union,0,42
+Mortality,High-income,0,42
+Mortality,High SDI,7,42
+YLDs,European Union,32,32
+YLDs,High-income,32,32
+YLDs,High SDI,32,32
+YLLs,European Union,0,42
+YLLs,High-income,0,42
+YLLs,High SDI,8,42
+DALYs,European Union,0,32
+DALYs,High-income,8,32
+DALYs,High SDI,17,32
