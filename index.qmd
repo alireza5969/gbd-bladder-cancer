@@ -34,6 +34,14 @@ author:
     roles: [writing – review & editing, resources, data curation]
     affiliations:
       - ref: shiraz
+  - name: Amirabbas Tavakoli
+    orcid: 0009-0003-9363-7974
+    corresponding: false
+    email: amirtvk88@gmail.com
+    degrees: MD
+    roles: [writing – review & editing, resources, data curation]
+    affiliations:
+      - ref: seged
   - name: Mohammadreza Soltani
     # orcid: not available (this author has no ORCID iD)
     corresponding: false
@@ -67,6 +75,8 @@ affiliations:
     name: Department of Urology, Hormozgan University of Medical Sciences, Bandar Abbas, Iran
   - id: texas
     name: Division of Urology, Department of Surgery, University of Texas Medical Branch, Galveston, TX, USA
+  - id: seged
+    name: Department of Psychiatry and Psychotherapy, Asklepios Fachklinikum Wiesen, Wildenfels, Saxony, Germany
 keywords: 
   - bladder cancer
   - global burden of disease
